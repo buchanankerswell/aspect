@@ -16,6 +16,7 @@
 #include <aspect/global.h>
 #include <algorithm>
 #include <iostream>
+#include <sstream>
 #include <map>
 
 namespace aspect
@@ -64,14 +65,17 @@ namespace aspect
 
             // [DEBUG-ARKODE] temporary probe: dump the trial vector ARKode fed us before throwing.
             // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
+            // Already tol-gated; single ostringstream write keeps MPI ranks atomic.
             if (!(progress_value > -tolerance_in_reaction_progress && progress_value < 1.0 + tolerance_in_reaction_progress))
               {
-                std::cerr << "[DEBUG-ARKODE] clamp trial out-of-bounds i=" << i
-                          << " X=" << progress_value << " tol=" << tolerance_in_reaction_progress
-                          << " full=[";
+                std::ostringstream msg;
+                msg << "[DEBUG-ARKODE] clamp trial out-of-bounds i=" << i
+                    << " X=" << progress_value << " tol=" << tolerance_in_reaction_progress
+                    << " full=[";
                 for (unsigned int j = 0; j < reaction_progress_values.size(); ++j)
-                  std::cerr << (j ? "," : "") << reaction_progress_values[j];
-                std::cerr << "]" << std::endl;
+                  msg << (j ? "," : "") << reaction_progress_values[j];
+                msg << "]";
+                std::cerr << msg.str() << std::endl;
               }
 
             AssertThrow(progress_value > -tolerance_in_reaction_progress && progress_value < 1.0 + tolerance_in_reaction_progress,
@@ -85,12 +89,15 @@ namespace aspect
           {
             // [DEBUG-ARKODE] temporary probe: dump monotonicity-violating trial vectors.
             // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
+            // Already tol-gated; single ostringstream write keeps MPI ranks atomic.
             if (!(reaction_progress_values[i] < reaction_progress_values[i-1] + tolerance_in_reaction_progress))
               {
-                std::cerr << "[DEBUG-ARKODE] clamp trial monotonicity i=" << i
-                          << " X[i]=" << reaction_progress_values[i]
-                          << " X[i-1]=" << reaction_progress_values[i-1]
-                          << " tol=" << tolerance_in_reaction_progress << std::endl;
+                std::ostringstream msg;
+                msg << "[DEBUG-ARKODE] clamp trial monotonicity i=" << i
+                    << " X[i]=" << reaction_progress_values[i]
+                    << " X[i-1]=" << reaction_progress_values[i-1]
+                    << " tol=" << tolerance_in_reaction_progress;
+                std::cerr << msg.str() << std::endl;
               }
             AssertThrow(reaction_progress_values[i] < reaction_progress_values[i-1] + tolerance_in_reaction_progress,
                         ExcMessage("'reaction_progress_values[" + std::to_string(i) + "]' = " +
