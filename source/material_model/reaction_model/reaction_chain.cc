@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <iostream>
 #include <map>
+#include <sstream>
 
 namespace aspect
 {
@@ -68,12 +69,14 @@ namespace aspect
             // Clamp to valid physical range [0, 1]
             // [DEBUG-ARKODE] temporary probe: log ARKode trials being silently clamped.
             // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
-            if (reaction_progress_values[i] < 0.0 || reaction_progress_values[i] > 1.0)
+            // Tol-gated: tiny overshoot is expected and silent.
+            if (reaction_progress_values[i] < -0.1 || reaction_progress_values[i] > 1.1)
               {
-                std::cerr << "[DEBUG-ARKODE] clamp trial i=" << i
-                          << " Xin=" << reaction_progress_values[i];
+                std::ostringstream msg;
+                msg << "[DEBUG-ARKODE] clamp trial i=" << i
+                    << " Xin=" << reaction_progress_values[i];
                 // Note: monotonicity against already-clamped predecessor is applied below.
-                std::cerr << std::endl;
+                std::cerr << msg.str() << std::endl;
               }
             reaction_progress_values[i] = std::clamp(reaction_progress_values[i], 0.0, 1.0);
 
@@ -104,14 +107,17 @@ namespace aspect
 
             // [DEBUG-ARKODE] temporary probe: dump the accepted state validate() rejects.
             // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
+            // Single ostringstream write keeps MPI ranks from interleaving mid-line.
             if (!(progress_value >= -tolerance_in_reaction_progress && progress_value <= 1.0 + tolerance_in_reaction_progress))
               {
-                std::cerr << "[DEBUG-ARKODE] validate accepted out-of-bounds i=" << i
-                          << " X=" << progress_value << " tol=" << tolerance_in_reaction_progress
-                          << " full=[";
+                std::ostringstream msg;
+                msg << "[DEBUG-ARKODE] validate accepted out-of-bounds i=" << i
+                    << " X=" << progress_value << " tol=" << tolerance_in_reaction_progress
+                    << " full=[";
                 for (unsigned int j = 0; j < reaction_progress_values.size(); ++j)
-                  std::cerr << (j ? "," : "") << reaction_progress_values[j];
-                std::cerr << "]" << std::endl;
+                  msg << (j ? "," : "") << reaction_progress_values[j];
+                msg << "]";
+                std::cerr << msg.str() << std::endl;
               }
 
             AssertThrow(progress_value >= -tolerance_in_reaction_progress && progress_value <= 1.0 + tolerance_in_reaction_progress,
@@ -126,10 +132,14 @@ namespace aspect
             // [DEBUG-ARKODE] temporary probe: dump monotonicity-violating accepted states.
             // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
             if (!(reaction_progress_values[i] <= reaction_progress_values[i-1] + tolerance_in_reaction_progress))
-              std::cerr << "[DEBUG-ARKODE] validate accepted monotonicity i=" << i
-                        << " X[i]=" << reaction_progress_values[i]
-                        << " X[i-1]=" << reaction_progress_values[i-1]
-                        << " tol=" << tolerance_in_reaction_progress << std::endl;
+              {
+                std::ostringstream msg;
+                msg << "[DEBUG-ARKODE] validate accepted monotonicity i=" << i
+                    << " X[i]=" << reaction_progress_values[i]
+                    << " X[i-1]=" << reaction_progress_values[i-1]
+                    << " tol=" << tolerance_in_reaction_progress;
+                std::cerr << msg.str() << std::endl;
+              }
             AssertThrow(reaction_progress_values[i] <= reaction_progress_values[i-1] + tolerance_in_reaction_progress,
                         ExcMessage("'reaction_progress_values[" + std::to_string(i) + "]' = " +
                                    std::to_string(reaction_progress_values[i]) + " exceeds "

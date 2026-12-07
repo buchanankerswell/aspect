@@ -20,6 +20,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <sstream>
 
 namespace aspect
 {
@@ -58,12 +59,17 @@ namespace aspect
 
         // [DEBUG-ARKODE] temporary probe: what ARKode feeds the rate law on unphysical trials.
         // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
-        if (cumulative_forward_reaction_progress < 0.0 || cumulative_forward_reaction_progress > 1.0)
-          std::cerr << "[DEBUG-ARKODE] InterfaceControlledGrowth r=" << reaction_index
-                    << " X=" << cumulative_forward_reaction_progress
-                    << " dG=" << delta_forward_gibbs_energy
-                    << " T=" << temperature << " P=" << pressure
-                    << " rate=" << rate << std::endl;
+        // Tol-gated to prm tol 0.1: tiny DG overshoot (1.0000001) is expected and silent.
+        if (cumulative_forward_reaction_progress < -0.1 || cumulative_forward_reaction_progress > 1.1)
+          {
+            std::ostringstream msg;
+            msg << "[DEBUG-ARKODE] InterfaceControlledGrowth r=" << reaction_index
+                << " X=" << cumulative_forward_reaction_progress
+                << " dG=" << delta_forward_gibbs_energy
+                << " T=" << temperature << " P=" << pressure
+                << " rate=" << rate;
+            std::cerr << msg.str() << std::endl;
+          }
 
         return rate;
       }

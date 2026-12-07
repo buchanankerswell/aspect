@@ -28,6 +28,7 @@
 #include <aspect/global.h>
 
 #include <iostream>
+#include <sstream>
 
 namespace aspect
 {
@@ -167,22 +168,25 @@ namespace aspect
 
           // [DEBUG-ARKODE] temporary probe: what ARKode trial state reached evaluate() on unphysical inputs.
           // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
+          // Tol-gated to prm tol 0.1; single ostringstream write keeps MPI ranks from interleaving mid-line.
           {
             bool unphysical = false;
             for (unsigned int r = 0; r < n_reactions; ++r)
-              if (reaction_progress_values[r] < 0.0 || reaction_progress_values[r] > 1.0)
+              if (reaction_progress_values[r] < -0.1 || reaction_progress_values[r] > 1.1)
                 unphysical = true;
             if (unphysical)
               {
-                std::cerr << "[DEBUG-ARKODE] evaluate q=" << q
-                          << " T=" << T << " P=" << P
-                          << " Xin=[";
+                std::ostringstream msg;
+                msg << "[DEBUG-ARKODE] evaluate q=" << q
+                    << " T=" << T << " P=" << P
+                    << " Xin=[";
                 for (unsigned int r = 0; r < n_reactions; ++r)
-                  std::cerr << (r ? "," : "") << reaction_progress_values[r];
-                std::cerr << "] Xclamped=[";
+                  msg << (r ? "," : "") << reaction_progress_values[r];
+                msg << "] Xclamped=[";
                 for (unsigned int r = 0; r < n_reactions; ++r)
-                  std::cerr << (r ? "," : "") << reaction_progress_clamped[r];
-                std::cerr << "] has_rates=" << (reaction_rate_out != nullptr) << std::endl;
+                  msg << (r ? "," : "") << reaction_progress_clamped[r];
+                msg << "] has_rates=" << (reaction_rate_out != nullptr);
+                std::cerr << msg.str() << std::endl;
               }
           }
 
