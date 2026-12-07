@@ -19,6 +19,7 @@
 #include <deal.II/base/patterns.h>
 
 #include <cmath>
+#include <iostream>
 
 namespace aspect
 {
@@ -51,7 +52,18 @@ namespace aspect
                                             (1.0 - cumulative_forward_reaction_progress) :
                                             cumulative_forward_reaction_progress;
 
-        return kinetic_prefactors[reaction_index] * thermodynamic_factor * arrhenius_factor * reaction_progress;
+        const double rate = kinetic_prefactors[reaction_index] * thermodynamic_factor * arrhenius_factor * reaction_progress;
+
+        // [DEBUG-ARKODE] temporary probe: what ARKode feeds the rate law on unphysical trials.
+        // Remove before merging. Tagged for `grep DEBUG-ARKODE`.
+        if (cumulative_forward_reaction_progress < 0.0 || cumulative_forward_reaction_progress > 1.0)
+          std::cerr << "[DEBUG-ARKODE] EutectoidDecomposition r=" << reaction_index
+                    << " X=" << cumulative_forward_reaction_progress
+                    << " dG=" << delta_forward_gibbs_energy
+                    << " T=" << temperature
+                    << " rate=" << rate << std::endl;
+
+        return rate;
       }
 
       template <int dim>
